@@ -9,6 +9,19 @@ CrispyDB is a simple database for storing and retrieving data designed to be use
 
 
 
+## Running it
+The server and the CLI both read the API token from `CRISPY_TOKEN`. Use the same value for both, and don't commit it.
+```bash
+pip3 install -r requirements.txt
+export CRISPY_TOKEN="$(openssl rand -hex 32)"
+python3 main.py
+```
+Then, in another terminal with the same `CRISPY_TOKEN`:
+```bash
+python3 cli.py insert users '{"name": "Alice"}'
+python3 cli.py search users '{}'
+```
+
 ### It uses the following libraries:
 * Flask
 * OS

@@ -1,13 +1,20 @@
 import sys
 import waitress
 from src import app, init_db
-from src.configman import config
+from src.configman import config, get_master_token
 
 def main():
     """Load config and run the production server."""
+    token = get_master_token()
+    if not token:
+        sys.exit(
+            "No master token set, so every request would be rejected. Set one with:\n"
+            "  export CRISPY_TOKEN=\"$(openssl rand -hex 32)\""
+        )
+
     # Load configuration from configman into Flask's app.config
     app.config['DB_PATH'] = config.get('path')
-    app.config['MASTER_TOKEN'] = config.get('master_token')
+    app.config['MASTER_TOKEN'] = token
 
     # Initialize the database with the loaded config
     init_db()

@@ -22,8 +22,10 @@ def init_db():
     db = crispy.db('main')
 app.config['SECRET_KEY'] = SECRET_KEY
 limiter = Limiter(
-    app,
-    default_limits=[rpm]
+    key_func=get_remote_address,
+    app=app,
+    default_limits=[rpm],
+    storage_uri="memory://"
 )
 
 from functools import wraps
@@ -41,7 +43,7 @@ def require_auth(f):
             except ValueError:
                 return {"error": "Invalid Authorization header format"}, 401
 
-        master_token = app.config.get('MASTER_TOKEN', 'DEFAULT_MASTER_TOKEN')
+        master_token = app.config.get('MASTER_TOKEN')
 
         if not token or token != master_token:
             return {"error": "Unauthorized"}, 401
