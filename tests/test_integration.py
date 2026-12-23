@@ -131,7 +131,7 @@ class TestIntegration(unittest.TestCase):
 
         query_json = '{"name": "cli_search_me"}'
         result = subprocess.run(
-            ['python', 'cli.py', 'search', TEST_COLLECTION, query_json],
+            [sys.executable, 'cli.py', 'search', TEST_COLLECTION, query_json],
             capture_output=True, text=True, env=env
         )
         self.assertEqual(result.returncode, 0, msg=f"CLI Error: {result.stderr}")

@@ -1,6 +1,9 @@
-import json
+import copy
 import os
+import threading
 import uuid
+
+from .storage import read_json, write_json
 
 class Collection:
     def __init__(self, path, name):
@@ -8,6 +11,7 @@ class Collection:
         self.name = name
         self.file = os.path.join(self.path, self.name + ".json")
         self.data = []
+        self._lock = threading.RLock()
         self.load()
 
     def load(self):
@@ -15,15 +19,10 @@ class Collection:
             self.data = []
             return
 
-        with open(self.file, "r") as f:
-            try:
-                self.data = json.load(f)
-            except json.JSONDecodeError:
-                self.data = []
+        self.data = read_json(self.file)
 
     def save(self):
-        with open(self.file, "w") as f:
-            json.dump(self.data, f, indent=4)
+        write_json(self.file, self.data)
 
     def insert(self, documents):
         """Inserts a single document or a list of documents."""
@@ -31,22 +30,22 @@ class Collection:
             documents = [documents]
 
         count = 0
-        for doc in documents:
-            if '_id' not in doc:
-                doc['_id'] = str(uuid.uuid4())
-            self.data.append(doc)
-            count += 1
+        with self._lock:
+            for doc in documents:
+                if '_id' not in doc:
+                    doc['_id'] = str(uuid.uuid4())
+                self.data.append(doc)
+                count += 1
 
-        if count > 0:
-            self.save()
+            if count > 0:
+                self.save()
 
         return count
 
     def search(self, query, sort=None, limit=None):
-        results = []
-        for item in self.data:
-            if self._matches(item, query):
-                results.append(item)
+        # Copies, so another thread's update can't change a result while it is being sent
+        with self._lock:
+            results = [copy.copy(item) for item in self.data if self._matches(item, query)]
 
         if sort:
             for field, direction in reversed(sort):
@@ -59,26 +58,27 @@ class Collection:
 
     def update(self, query, update_spec, multi=False):
         updated_count = 0
-        for item in self.data:
-            if self._matches(item, query):
-                for op, value in update_spec.items():
-                    if op == '$set':
-                        for field, new_value in value.items():
-                            item[field] = new_value
-                updated_count += 1
-                if not multi:
-                    break
-        if updated_count > 0:
-            self.save()
+        with self._lock:
+            for item in self.data:
+                if self._matches(item, query):
+                    for op, value in update_spec.items():
+                        if op == '$set':
+                            for field, new_value in value.items():
+                                item[field] = new_value
+                    updated_count += 1
+                    if not multi:
+                        break
+            if updated_count > 0:
+                self.save()
         return updated_count
 
     def remove(self, query):
-        items_to_remove = self.search(query)
-        original_count = len(self.data)
-        self.data = [item for item in self.data if item not in items_to_remove]
-        removed_count = original_count - len(self.data)
-        if removed_count > 0:
-            self.save()
+        with self._lock:
+            original_count = len(self.data)
+            self.data = [item for item in self.data if not self._matches(item, query)]
+            removed_count = original_count - len(self.data)
+            if removed_count > 0:
+                self.save()
         return removed_count
 
     def _matches(self, item, query):

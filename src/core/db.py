@@ -1,7 +1,10 @@
+import logging
 import os
 import shutil
+import threading
 from .table import Table
 from .collection import Collection
+from .storage import CorruptDataError
 
 
 class CrispyDB:
@@ -41,21 +44,28 @@ class DB:
         self.path = path
         self.tables = {}
         self.collections = {}
+        self._lock = threading.Lock()
         self.binary_path = os.path.join(self.path, '_bin')
         if not os.path.exists(self.binary_path):
             os.makedirs(self.binary_path)
         self.load_tables()
 
     def collection(self, name):
-        if name not in self.collections:
-            self.collections[name] = Collection(path=self.path, name=name)
-        return self.collections[name]
+        # Two objects for one collection would each have their own data and lock
+        with self._lock:
+            if name not in self.collections:
+                self.collections[name] = Collection(path=self.path, name=name)
+            return self.collections[name]
 
     def load_tables(self):
         for name in os.listdir(self.path):
             if name.endswith(".json"):
                 table_name = name[:-5]
-                self.tables[table_name] = Table(table_name, self.path)
+                try:
+                    self.tables[table_name] = Table(table_name, self.path)
+                except CorruptDataError as e:
+                    # Keep serving the other collections; using this one raises the error
+                    logging.getLogger(__name__).warning("Skipped %s", e)
 
     def table(self, name):
         if name not in self.tables:

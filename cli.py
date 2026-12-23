@@ -14,8 +14,7 @@ try:
     # Allow overriding API URL and Token with environment variables for testing
     default_url = f"http://{configman.config.get('host', '127.0.0.1')}:{configman.config.get('port', 5000)}"
     API_BASE_URL = os.environ.get('CRISPY_API_URL', default_url)
-    default_token = configman.config.get('master_token', 'DEFAULT_MASTER_TOKEN')
-    MASTER_TOKEN = os.environ.get('CRISPY_TOKEN', default_token)
+    MASTER_TOKEN = configman.get_master_token()
 except Exception as e:
     print(f"Error loading configuration: {e}")
     sys.exit(1)
@@ -144,6 +143,8 @@ def main():
     parser_remove.set_defaults(func=remove_command)
 
     args = parser.parse_args()
+    if not MASTER_TOKEN:
+        sys.exit("No master token set. Set CRISPY_TOKEN to the token the server was started with.")
     args.func(args)
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
-import json
 import os
 import uuid
+
+from .storage import read_json, write_json
 
 
 class Table:
@@ -14,18 +15,12 @@ class Table:
     def load(self):
         if not os.path.exists(self.file):
             # If the file doesn't exist, create it with an empty list
-            with open(self.file, 'w') as f:
-                json.dump([], f)
+            write_json(self.file, [])
         else:
-            with open(self.file, 'r') as f:
-                try:
-                    self.data = json.load(f)
-                except json.JSONDecodeError:
-                    self.data = []
+            self.data = read_json(self.file)
 
     def save(self):
-        with open(self.file, 'w') as f:
-            json.dump(self.data, f, indent=4)
+        write_json(self.file, self.data)
 
     def add(self, item):
         if '_id' not in item:
